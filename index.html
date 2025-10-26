@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="theme-color" content="#0b1020">
+  <title>제주 안전 코스 지도</title>
+  <link rel="apple-touch-icon" href="https://upload.wikimedia.org/wikipedia/commons/e/e4/Map_pin_icon.svg">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet/dist/leaflet.css" />
+  <style>
+    html, body {margin: 0; padding: 0; height: 100%; touch-action: none; -webkit-tap-highlight-color: transparent; font-family: 'Apple SD Gothic Neo', sans-serif; background-color: #f5f6fa;}
+    #map {height: 100%; width: 100%;}
+    #course-box {position: absolute; top: 20px; left: 50%; transform: translateX(-50%); background: rgba(255,255,255,0.9); padding: 10px; border-radius: 14px; box-shadow: 0 3px 10px rgba(0,0,0,0.25); display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; z-index: 1000;}
+    .course-btn {padding: 10px 16px; border: none; border-radius: 10px; cursor: pointer; font-weight: bold; color: white; font-size: 15px;}
+    .a {background: #007bff;} .b {background: #28a745;} .c {background: #ff9800;} .d {background: #e53935;}
+    #info-box {position: absolute; bottom: 20px; left: 50%; transform: translateX(-50%); background: rgba(255,255,255,0.95); border-radius: 14px; padding: 12px 16px; box-shadow: 0 3px 10px rgba(0,0,0,0.25); z-index: 1000; width: 80%; max-width: 420px; text-align: center; font-size: 15px; line-height: 1.4;}
+    #prev, #next {position: absolute; top: 50%; transform: translateY(-50%); font-size: 28px; font-weight: bold; background: white; border: 2px solid #888; border-radius: 50%; width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; cursor: pointer; box-shadow: 0 3px 8px rgba(0,0,0,0.3); z-index: 1001; user-select: none;}
+    #prev {left: 10px;} #next {right: 10px;}
+    @media (max-width: 480px) {.course-btn {font-size: 13px; padding: 8px 12px;} #info-box {font-size: 14px; width: 90%;}}
+  </style>
+</head>
+<body>
+  <div id="map"></div>
+  <div id="course-box">
+    <button class="course-btn a" onclick="startCourse('a')">A코스</button>
+    <button class="course-btn b" onclick="startCourse('b')">B코스</button>
+    <button class="course-btn c" onclick="startCourse('c')">C코스</button>
+    <button class="course-btn d" onclick="startCourse('d')">D코스</button>
+  </div>
+  <div id="info-box">코스를 선택해주세요</div>
+  <div id="prev" onclick="prevPlace()">◀</div>
+  <div id="next" onclick="nextPlace()">▶</div>
+  <script src="https://unpkg.com/leaflet/dist/leaflet.js"></script>
+  <script>
+    const map = L.map('map', { zoomControl: true, tap: false }).setView([33.4996, 126.5312], 10);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {attribution: '&copy; OpenStreetMap contributors'}).addTo(map);
+    const places = {"제주국제공항": {lat: 33.5104, lng: 126.4913, info: "짐 분실, 활주로 접근 금지 등 안전수칙 유의"}, "스누피가든": {lat: 33.4785, lng: 126.7156, info: "계단 주의, 미끄럼 방지, 어린이 안전 지도"}, "함덕해변": {lat: 33.5437, lng: 126.6703, info: "수심 급변 구간, 음주 수영 금지, 파도 주의"}, "우도": {lat: 33.5059, lng: 126.9553, info: "보트 탑승 시 구명조끼 착용, 절벽 접근 금지"}, "주상절리": {lat: 33.2449, lng: 126.4148, info: "난간 너머 접근 금지, 절벽 추락 주의"}, "협재해수욕장": {lat: 33.3939, lng: 126.2390, info: "수영 구역 이탈 금지, 바다 바닥 미끄러움 주의"}, "카멜리아힐": {lat: 33.2917, lng: 126.3704, info: "사진 촬영 시 낙상 주의, 곤충 주의"}, "제주제트": {lat: 33.2492, lng: 126.4148, info: "구명조끼 착용, 기기 작동 중 손 내밀지 말 것"}, "새별오름": {lat: 33.3547, lng: 126.3615, info: "낙석 주의, 경사면 미끄러움, 쓰레기 투기 금지"}};
+    const courses = {a: ["제주국제공항", "스누피가든", "함덕해변"], b: ["제주국제공항", "우도", "스누피가든"], c: ["제주국제공항", "주상절리", "제주제트", "카멜리아힐"], d: ["제주국제공항", "새별오름", "협재해수욕장"]};
+    let currentCourse = null; let currentIndex = 0;
+    for (const [name, data] of Object.entries(places)) {L.marker([data.lat, data.lng]).addTo(map).bindPopup(name);}
+    const infoBox = document.getElementById('info-box'); const prevBtn = document.getElementById('prev'); const nextBtn = document.getElementById('next');
+    function startCourse(courseKey){currentCourse = courseKey; currentIndex = 0; focusPlace();}
+    function focusPlace(){if(!currentCourse)return; const placeName = courses[currentCourse][currentIndex]; const data = places[placeName]; map.setView([data.lat, data.lng], 14, {animate:true}); infoBox.innerHTML = `<h3>${placeName}</h3><p>${data.info}</p>`; updateArrows();}
+    function updateArrows(){prevBtn.style.display = currentIndex === 0 ? 'none' : 'flex'; nextBtn.style.display = currentIndex === courses[currentCourse].length - 1 ? 'none' : 'flex';}
+    function prevPlace(){if(currentIndex>0){currentIndex--; focusPlace();}}
+    function nextPlace(){if(currentCourse && currentIndex < courses[currentCourse].length - 1){currentIndex++; focusPlace();}}
+    updateArrows();
+  </script>
+</body>
+</html>
